@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>app</title>
+  </head>
+  <body>
+    <div id="dashboard-view">
+      <div class="dash-header">
+        <h1>⚡ Logic Simulator</h1>
+        <button id="btn-new-project" class="primary-btn">+ Нова схема</button>
+        <button
+          id="btn-new-macro"
+          class="primary-btn"
+          style="background: #9c27b0; margin-left: 10px"
+        >
+          + Новий Макрос
+        </button>
+      </div>
+      <div class="projects-grid" id="projects-list"></div>
+    </div>
+    <div id="editor-view" style="display: none">
+      <div id="app">
+        <div id="toolbar">
+          <button id="btn-back" style="background: #607d8b; margin-right: 10px">
+            ⬅ Меню
+          </button>
+          <button
+            id="btn-save"
+            style="background: #e91e63"
+            title="Зберегти схему"
+          >
+            💾 Save
+          </button>
+          <button
+            id="btn-export"
+            style="background: #4caf50"
+            title="Завантажити JSON"
+          >
+            ⬇️ Export
+          </button>
+          <button
+            id="btn-import"
+            style="background: #ff9800"
+            title="Відкрити JSON"
+          >
+            ⬆️ Import
+          </button>
+
+          <div
+            style="width: 2px; background: #555; margin: 0 5px; height: 30px"
+          ></div>
+
+          <div class="tool-group io">
+            <div class="tool-item" draggable="true" data-type="Switch">
+              Switch
+            </div>
+            <div class="tool-item" draggable="true" data-type="Bulb">Bulb</div>
+            <div class="tool-item" draggable="true" data-type="Clock">
+              Clock
+            </div>
+            <div class="tool-item" draggable="true" data-type="HexInput">
+              Hex IN
+            </div>
+            <div class="tool-item" draggable="true" data-type="HexDisplay">
+              Hex OUT
+            </div>
+            <div
+              class="tool-item"
+              draggable="true"
+              data-type="Tunnel"
+              style="background: #2196f3"
+            >
+              Tunnel
+            </div>
+          </div>
+
+          <div class="tool-group gates">
+            <div class="tool-item" draggable="true" data-type="And">AND</div>
+            <div class="tool-item" draggable="true" data-type="Or">OR</div>
+            <div class="tool-item" draggable="true" data-type="Not">NOT</div>
+            <div class="tool-item" draggable="true" data-type="Xor">XOR</div>
+          </div>
+
+          <div class="tool-group macros" id="macro-tools-container"></div>
+        </div>
+
+        <input
+          type="file"
+          id="file-import"
+          accept=".json"
+          style="display: none"
+        />
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

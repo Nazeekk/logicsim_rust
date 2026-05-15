@@ -1,0 +1,163 @@
+body,
+html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #121212;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+canvas {
+  display: block;
+}
+
+#toolbar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #2a2a2a;
+  padding: 10px;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+  z-index: 10;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  max-width: 90vw;
+  overflow-x: auto;
+}
+
+#toolbar::-webkit-scrollbar {
+  height: 6px;
+}
+#toolbar::-webkit-scrollbar-thumb {
+  background: #555;
+  border-radius: 3px;
+}
+
+.tool-group {
+  display: flex;
+  gap: 5px;
+  padding-right: 15px;
+  border-right: 2px solid #444;
+}
+.tool-group:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.tool-item {
+  background: #4caf50;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: grab;
+  user-select: none;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.tool-item:active {
+  cursor: grabbing;
+}
+
+.tool-group.io .tool-item {
+  background: #3f51b5;
+}
+.tool-group.gates .tool-item {
+  background: #4caf50;
+}
+.tool-group.macros .tool-item {
+  background: #9c27b0;
+}
+
+
+/* --- СТИЛІ DASHBOARD --- */
+#dashboard-view {
+  width: 100%;
+  height: 100%;
+  padding: 40px;
+  box-sizing: border-box;
+  background-color: #121212;
+  color: white;
+  overflow-y: auto;
+}
+.dash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 40px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 20px;
+}
+.dash-header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.primary-btn {
+  background: #4caf50;
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: bold;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.primary-btn:hover {
+  background: #45a049;
+}
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 20px;
+}
+.project-card {
+  background: #2a2a2a;
+  padding: 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.2s;
+  border: 1px solid #444;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 120px;
+}
+.project-card:hover {
+  transform: translateY(-5px);
+  border-color: #4caf50;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+}
+.project-card h3 {
+  margin: 0 0 10px 0;
+  font-size: 20px;
+}
+.project-card p {
+  margin: 0;
+  color: #aaa;
+  font-size: 14px;
+}
+.project-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 15px;
+}
+.delete-btn {
+  background: #e91e63;
+  color: white;
+  border: none;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.delete-btn:hover {
+  background: #c2185b;
+}
