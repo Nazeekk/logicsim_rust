@@ -10,6 +10,8 @@ import { NodeMover } from './interaction/NodeMover';
 import { setupNodeVisuals } from './render/NodeVisuals';
 import { WiringTool } from './interaction/WiringTool';
 import { SimulationManager } from './core/SimulationManager';
+import { ContextMenu } from './interaction/ContextMenu';
+import { instantiateMacroLogic } from './core/MacroManager';
 
 export class Editor {
   public app: Application;
@@ -34,6 +36,8 @@ export class Editor {
   public selectionTool: SelectionTool;
   public nodeMover: NodeMover;
   public wiringTool: WiringTool;
+
+  public contextMenu: ContextMenu;
 
   private _isActive = false;
 
@@ -64,6 +68,8 @@ export class Editor {
     this.nodeMover = new NodeMover(this.viewport);
     this.wiringTool = new WiringTool(this.sim);
 
+    this.contextMenu = new ContextMenu();
+
     this.setupEvents();
     this.setupTicker();
   }
@@ -76,6 +82,8 @@ export class Editor {
     this.wiringTool.wiringState = null;
     this.wiringTool.hoveredPin = null;
 
+    this.contextMenu.hide();
+
     for (const id in this.visualNodes) {
       this.viewport.container.removeChild(this.visualNodes[id].container);
       this.visualNodes[id].container.destroy({ children: true });
@@ -85,9 +93,40 @@ export class Editor {
     for (const id in this.hexValues) delete this.hexValues[id];
   }
 
+  public saveHistoryState() {
+    if (this.isActive) this.historyManager.push(this.getStateString());
+  }
+
   public getStateString(): string {
+    const savedConnections = this.connections
+      .filter((c) => !c.isHidden)
+      .map((c) => {
+        let fromNode: number | undefined, fromPin: number | undefined;
+        let toNode: number | undefined, toPin: number | undefined;
+
+        for (const [idStr, v] of Object.entries(this.visualNodes)) {
+          const vId = parseInt(idStr);
+          const outP = v.outPins.findIndex(
+            (p) => p.targetRustId === c.from && p.pinIndex === c.fromPin,
+          );
+          if (outP !== -1) {
+            fromNode = vId;
+            fromPin = outP;
+          }
+
+          const inP = v.inPins.findIndex(
+            (p) => p.targetRustId === c.to && p.pinIndex === c.toPin,
+          );
+          if (inP !== -1) {
+            toNode = vId;
+            toPin = inP;
+          }
+        }
+        return { fromNode, fromPin, toNode, toPin };
+      })
+      .filter((c) => c.fromNode !== undefined && c.toNode !== undefined);
+
     return JSON.stringify({
-      // macros: this.macroRegistry,
       nodes: Object.entries(this.visualNodes).map(([id, v]) => ({
         id: parseInt(id),
         type: v.type,
@@ -99,18 +138,13 @@ export class Editor {
         hexValue: this.hexValues[parseInt(id)],
         inputsCount: v.inputsCount,
       })),
-      connections: this.connections.filter((c) => !c.isHidden),
+      connections: savedConnections,
     });
-  }
-
-  public saveHistoryState() {
-    if (this.isActive) this.historyManager.push(this.getStateString());
   }
 
   public loadStateString(saved: string) {
     this.clearWorkspace();
     const state = JSON.parse(saved);
-    // this.macroRegistry = { ...this.macroRegistry, ...state.macros };
 
     const idMap = new Map<number, number>();
     for (const n of state.nodes) {
@@ -126,20 +160,35 @@ export class Editor {
       );
       idMap.set(n.id, newId);
     }
+
     for (const c of state.connections) {
-      if (idMap.has(c.from) && idMap.has(c.to)) {
-        this.sim.add_connection(
-          idMap.get(c.from)!,
-          c.fromPin,
-          idMap.get(c.to)!,
-          c.toPin,
-        );
-        this.connections.push({
-          from: idMap.get(c.from)!,
-          fromPin: c.fromPin,
-          to: idMap.get(c.to)!,
-          toPin: c.toPin,
-        });
+      const oldFromId = c.fromNode ?? c.from;
+      const oldToId = c.toNode ?? c.to;
+
+      const newFromId = idMap.get(oldFromId);
+      const newToId = idMap.get(oldToId);
+
+      if (newFromId !== undefined && newToId !== undefined) {
+        const vFrom = this.visualNodes[newFromId];
+        const vTo = this.visualNodes[newToId];
+
+        const pFrom = vFrom.outPins[c.fromPin];
+        const pTo = vTo.inPins[c.toPin];
+
+        if (pFrom && pTo) {
+          this.sim.add_connection(
+            pFrom.targetRustId,
+            pFrom.pinIndex,
+            pTo.targetRustId,
+            pTo.pinIndex,
+          );
+          this.connections.push({
+            from: pFrom.targetRustId,
+            fromPin: pFrom.pinIndex,
+            to: pTo.targetRustId,
+            toPin: pTo.pinIndex,
+          });
+        }
       }
     }
   }
@@ -216,50 +265,21 @@ export class Editor {
     }
 
     if (isMacro && blueprint) {
-      const instanceMap = new Map<number, number>();
-      blueprint.nodes.forEach((n) => {
-        let rustType = n.type;
-        if (
-          [
-            GateType.Switch,
-            GateType.Bulb,
-            GateType.Clock,
-            GateType.HexInput,
-            GateType.HexDisplay,
-          ].includes(rustType)
-        )
-          rustType = GateType.Tunnel;
-        const realId = this.sim.add_node(rustType);
-        instanceMap.set(n.localId, realId);
-        if (n.inputsCount !== undefined)
-          this.sim.resize_node_inputs(realId, n.inputsCount);
-      });
-      blueprint.connections.forEach((c) => {
-        const fromReal = instanceMap.get(c.fromLocal)!;
-        const toReal = instanceMap.get(c.toLocal)!;
-        this.sim.add_connection(fromReal, c.fromPin, toReal, c.toPin);
-        this.connections.push({
-          from: fromReal,
-          fromPin: c.fromPin,
-          to: toReal,
-          toPin: c.toPin,
-          isHidden: true,
-        });
-      });
+      const sub = instantiateMacroLogic(
+        this.sim,
+        (type as string).split(':')[1],
+        this.macroRegistry,
+        this.connections,
+      );
+
       boxHeight = Math.max(
         60,
         (Math.max(blueprint.inputs.length, blueprint.outputs.length) + 1) * 20,
       );
+
       blueprint.inputs.forEach((inp, idx) =>
         inPins.push(
-          createPin(
-            0,
-            20 + idx * 20,
-            'in',
-            0,
-            instanceMap.get(inp.localId)!,
-            inp.name,
-          ),
+          createPin(0, 20 + idx * 20, 'in', 0, sub.inputs[idx], inp.name),
         ),
       );
       blueprint.outputs.forEach((out, idx) =>
@@ -269,7 +289,7 @@ export class Editor {
             20 + idx * 20,
             'out',
             0,
-            instanceMap.get(out.localId)!,
+            sub.outputs[idx],
             out.name,
           ),
         ),
@@ -367,64 +387,67 @@ export class Editor {
       (type === GateType.And || type === GateType.Or || type === GateType.Xor)
     ) {
       const currentCount = this.visualNodes[mainId].inputsCount || 2;
-      const inputStr = prompt(
-        'Введіть кількість входів (2-16):',
+
+      this.contextMenu.show(
+        e.global.x,
+        e.global.y,
+        'Кількість входів (2-16):',
         currentCount.toString(),
-      );
-      if (inputStr !== null) {
-        let newCount = parseInt(inputStr);
-        if (
-          !isNaN(newCount) &&
-          newCount >= 2 &&
-          newCount <= 16 &&
-          newCount !== currentCount
-        ) {
-          const outConns = this.connections.filter((c) => c.from === mainId);
-          const inConns = this.connections.filter((c) => c.to === mainId);
+        'number',
+        (inputStr) => {
+          let newCount = parseInt(inputStr);
+          if (
+            !isNaN(newCount) &&
+            newCount >= 2 &&
+            newCount <= 16 &&
+            newCount !== currentCount
+          ) {
+            const outConns = this.connections.filter((c) => c.from === mainId);
+            const inConns = this.connections.filter((c) => c.to === mainId);
 
-          const oldX = this.visualNodes[mainId].container.x;
-          const oldY = this.visualNodes[mainId].container.y;
+            const oldX = this.visualNodes[mainId].container.x;
+            const oldY = this.visualNodes[mainId].container.y;
 
-          this.deleteNode(mainId);
+            this.deleteNode(mainId);
 
-          const newId = this.createVisualNode(
-            type,
-            oldX,
-            oldY,
-            label,
-            undefined,
-            undefined,
-            undefined,
-            newCount,
-          );
+            const newId = this.createVisualNode(
+              type,
+              oldX,
+              oldY,
+              label,
+              undefined,
+              undefined,
+              undefined,
+              newCount,
+            );
 
-          for (const c of outConns) {
-            this.sim.add_connection(newId, c.fromPin, c.to, c.toPin);
-            this.connections.push({
-              from: newId,
-              fromPin: c.fromPin,
-              to: c.to,
-              toPin: c.toPin,
-              isHidden: c.isHidden,
-            });
-          }
-
-          for (const c of inConns) {
-            if (c.toPin < newCount) {
-              this.sim.add_connection(c.from, c.fromPin, newId, c.toPin);
+            for (const c of outConns) {
+              this.sim.add_connection(newId, c.fromPin, c.to, c.toPin);
               this.connections.push({
-                from: c.from,
+                from: newId,
                 fromPin: c.fromPin,
-                to: newId,
+                to: c.to,
                 toPin: c.toPin,
                 isHidden: c.isHidden,
               });
             }
-          }
 
-          this.saveHistoryState();
-        }
-      }
+            for (const c of inConns) {
+              if (c.toPin < newCount) {
+                this.sim.add_connection(c.from, c.fromPin, newId, c.toPin);
+                this.connections.push({
+                  from: c.from,
+                  fromPin: c.fromPin,
+                  to: newId,
+                  toPin: c.toPin,
+                  isHidden: c.isHidden,
+                });
+              }
+            }
+            this.saveHistoryState();
+          }
+        },
+      );
       return;
     }
 
@@ -438,19 +461,22 @@ export class Editor {
         GateType.HexDisplay,
       ].includes(type)
     ) {
-      const newName = prompt(
-        'Введіть назву для цього піна:',
+      this.contextMenu.show(
+        e.global.x,
+        e.global.y,
+        'Введіть назву:',
         this.visualNodes[mainId].customName || '',
+        'text',
+        (newName) => {
+          this.visualNodes[mainId].customName = newName;
+          this.visualNodes[mainId].label = newName || label;
+          const textEl = container.children.find(
+            (c) => c instanceof Text,
+          ) as Text;
+          if (textEl) textEl.text = this.visualNodes[mainId].label;
+          this.saveHistoryState();
+        },
       );
-      if (newName !== null) {
-        this.visualNodes[mainId].customName = newName;
-        this.visualNodes[mainId].label = newName || label;
-        const textEl = container.children.find(
-          (c) => c instanceof Text,
-        ) as Text;
-        if (textEl) textEl.text = this.visualNodes[mainId].label;
-        this.saveHistoryState();
-      }
       return;
     }
 
@@ -657,18 +683,20 @@ export class Editor {
       });
     }
 
-    this.selectedNodes = newSelectedNodes;
+    this.selectedNodes.clear();
+    newSelectedNodes.forEach((id) => this.selectedNodes.add(id));
     this.saveHistoryState();
   }
 
   private setupEvents() {
+    this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.app.stage.eventMode = 'static';
     this.app.stage.hitArea = this.app.screen;
 
     this.app.stage.on('pointerdown', (e) => {
       if (!this.isActive || e.target instanceof HTMLInputElement) return;
 
-      if (e.button === 0 && e.target === this.app.stage) {
+      if (e.button === 0) {
         if (!e.shiftKey) this.selectedNodes.clear();
         this.selectionTool.startSelection(this.viewport.toLocal(e.global));
       }
@@ -685,7 +713,7 @@ export class Editor {
         this.visualNodes,
       );
 
-      this.wiringTool.updateMouse(localPos);
+      this.wiringTool.updateMouse(localPos, this.visualNodes);
     });
 
     this.app.stage.on('pointerup', () => {

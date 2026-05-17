@@ -22,77 +22,117 @@
       <div class="projects-grid" id="projects-list"></div>
     </div>
     <div id="editor-view" style="display: none">
-      <div id="app">
-        <div id="toolbar">
-          <button id="btn-back" style="background: #607d8b; margin-right: 10px">
-            ⬅ Меню
-          </button>
-          <button
-            id="btn-save"
-            style="background: #e91e63"
-            title="Зберегти схему"
-          >
-            💾 Save
-          </button>
-          <button
-            id="btn-export"
-            style="background: #4caf50"
-            title="Завантажити JSON"
-          >
-            ⬇️ Export
-          </button>
-          <button
-            id="btn-import"
-            style="background: #ff9800"
-            title="Відкрити JSON"
-          >
-            ⬆️ Import
-          </button>
-
-          <div
-            style="width: 2px; background: #555; margin: 0 5px; height: 30px"
-          ></div>
-
-          <div class="tool-group io">
-            <div class="tool-item" draggable="true" data-type="Switch">
-              Switch
-            </div>
-            <div class="tool-item" draggable="true" data-type="Bulb">Bulb</div>
-            <div class="tool-item" draggable="true" data-type="Clock">
-              Clock
-            </div>
-            <div class="tool-item" draggable="true" data-type="HexInput">
-              Hex IN
-            </div>
-            <div class="tool-item" draggable="true" data-type="HexDisplay">
-              Hex OUT
-            </div>
-            <div
-              class="tool-item"
-              draggable="true"
-              data-type="Tunnel"
-              style="background: #2196f3"
-            >
-              Tunnel
-            </div>
+      <div id="sidebar">
+        <div id="sidebar-header">
+          <div class="btn-row">
+            <button id="btn-back" style="background: #607d8b">⬅ Меню</button>
+            <button id="btn-save" style="background: #e91e63">💾 Save</button>
           </div>
-
-          <div class="tool-group gates">
-            <div class="tool-item" draggable="true" data-type="And">AND</div>
-            <div class="tool-item" draggable="true" data-type="Or">OR</div>
-            <div class="tool-item" draggable="true" data-type="Not">NOT</div>
-            <div class="tool-item" draggable="true" data-type="Xor">XOR</div>
+          <div class="btn-row">
+            <button id="btn-settings" style="background: #795548">
+              ⚙️ Налаштування
+            </button>
+            <button id="btn-export" style="background: #4caf50">⬇️ JSON</button>
+            <button id="btn-import" style="background: #ff9800">⬆️ JSON</button>
           </div>
-
-          <div class="tool-group macros" id="macro-tools-container"></div>
         </div>
 
+        <div id="sidebar-content">
+          <div class="category">
+            <div class="category-title">Ввід / Вивід</div>
+            <div class="components-grid">
+              <div class="tool-item io" draggable="true" data-type="Switch">
+                Switch
+              </div>
+              <div class="tool-item io" draggable="true" data-type="Bulb">
+                Bulb
+              </div>
+              <div class="tool-item io" draggable="true" data-type="Clock">
+                Clock
+              </div>
+              <div class="tool-item io" draggable="true" data-type="Tunnel">
+                Tunnel
+              </div>
+              <div class="tool-item io" draggable="true" data-type="HexInput">
+                Hex IN
+              </div>
+              <div class="tool-item io" draggable="true" data-type="HexDisplay">
+                Hex OUT
+              </div>
+            </div>
+          </div>
+
+          <div class="category">
+            <div class="category-title">Логіка</div>
+            <div class="components-grid">
+              <div class="tool-item gate" draggable="true" data-type="And">
+                AND
+              </div>
+              <div class="tool-item gate" draggable="true" data-type="Or">
+                OR
+              </div>
+              <div class="tool-item gate" draggable="true" data-type="Not">
+                NOT
+              </div>
+              <div class="tool-item gate" draggable="true" data-type="Xor">
+                XOR
+              </div>
+            </div>
+          </div>
+
+          <div class="category">
+            <div class="category-title">Макроси</div>
+            <button id="btn-open-macros" class="tool-item macro-btn">
+              📦 Додати Макрос
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="app" style="flex: 1; position: relative">
         <input
           type="file"
           id="file-import"
           accept=".json"
           style="display: none"
         />
+      </div>
+    </div>
+
+    <div id="settings-modal" class="modal-overlay">
+      <div class="modal-content">
+        <h2>Налаштування</h2>
+        <div class="form-group">
+          <label>Назва</label>
+          <input type="text" id="proj-name-input" />
+        </div>
+        <div
+          class="form-group"
+          style="flex-direction: row; align-items: center"
+        >
+          <input type="checkbox" id="proj-macro-check" style="width: auto" />
+          <label for="proj-macro-check" style="color: white; font-size: 15px"
+            >Це Макрос</label
+          >
+        </div>
+        <div class="form-group" id="proj-category-group" style="display: none">
+          <label>Категорія макроса (напр. ALU, Memory)</label>
+          <input type="text" id="proj-cat-input" placeholder="General" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn-cancel" id="btn-close-settings">Скасувати</button>
+          <button class="btn-submit" id="btn-save-settings">Зберегти</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="macros-modal" class="modal-overlay">
+      <div class="modal-content">
+        <h2>Бібліотека Макросів</h2>
+        <div class="macro-list" id="macro-list-container"></div>
+        <div class="modal-actions">
+          <button class="btn-cancel" id="btn-close-macros">Закрити</button>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

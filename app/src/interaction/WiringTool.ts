@@ -61,9 +61,38 @@ export class WiringTool {
     this.wiringState = { sourcePin: pin, mousePos };
   }
 
-  public updateMouse(mousePos: { x: number; y: number }) {
+  public updateMouse(
+    mousePos: { x: number; y: number },
+    visualNodes: Record<number, VisualNode>,
+  ) {
     if (this.wiringState) {
       this.wiringState.mousePos = mousePos;
+
+      const SNAP_DISTANCE = 25;
+      let closestDist = SNAP_DISTANCE;
+      let closestPin: PinRef | null = null;
+
+      const p1 = this.wiringState.sourcePin;
+
+      for (const v of Object.values(visualNodes)) {
+        const candidatePins = p1.type === 'out' ? v.inPins : v.outPins;
+
+        for (const p2 of candidatePins) {
+          if (p1.targetRustId === p2.targetRustId) continue;
+
+          const dist = Math.hypot(
+            mousePos.x - p2.globalX,
+            mousePos.y - p2.globalY,
+          );
+
+          if (dist < closestDist) {
+            closestDist = dist;
+            closestPin = p2;
+          }
+        }
+      }
+
+      this.hoveredPin = closestPin;
     }
   }
 

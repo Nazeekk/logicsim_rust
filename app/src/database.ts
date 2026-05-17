@@ -26,6 +26,7 @@ export type ProjectData = {
   updatedAt: number;
   state: string;
   isMacro: boolean;
+  category?: string;
 };
 
 export class Database {
@@ -89,15 +90,19 @@ export class Database {
           label: n.label,
           customName: n.customName,
           hexValue: n.hexValue,
+          inputsCount: n.inputsCount,
         });
       });
 
       state.connections.forEach((c: any) => {
-        if (localIdMap.has(c.from) && localIdMap.has(c.to)) {
+        const fromRef = c.fromNode !== undefined ? c.fromNode : c.from;
+        const toRef = c.toNode !== undefined ? c.toNode : c.to;
+
+        if (localIdMap.has(fromRef) && localIdMap.has(toRef)) {
           blueprint.connections.push({
-            fromLocal: localIdMap.get(c.from)!,
+            fromLocal: localIdMap.get(fromRef)!,
             fromPin: c.fromPin,
-            toLocal: localIdMap.get(c.to)!,
+            toLocal: localIdMap.get(toRef)!,
             toPin: c.toPin,
           });
         }

@@ -7,6 +7,7 @@ import { Editor } from './Editor';
 let currentProjectId: string | null = null;
 let currentProjectName: string = '';
 let currentProjectIsMacro: boolean = false;
+let currentProjectCategory: string = 'General';
 let editor: Editor;
 
 async function bootstrap() {
@@ -15,7 +16,7 @@ async function bootstrap() {
 
   const app = new Application();
   await app.init({
-    resizeTo: window,
+    resizeTo: document.getElementById('app')!,
     backgroundColor: 0x1e1e1e,
     antialias: true,
   });
@@ -70,7 +71,6 @@ async function bootstrap() {
     btn.addEventListener('dragstart', (ev) =>
       ev.dataTransfer?.setData('text/plain', btn.getAttribute('data-type')!),
     );
-    document.getElementById('macro-tools-container')!.appendChild(btn);
   }
 
   async function openProject(id: string) {
@@ -80,14 +80,13 @@ async function bootstrap() {
     currentProjectId = project.id;
     currentProjectName = project.name;
     currentProjectIsMacro = project.isMacro || false;
+    currentProjectCategory = project.category || 'General';
 
     dashView.style.display = 'none';
-    editorView.style.display = 'block';
+    editorView.style.display = 'flex';
     editor.isActive = true;
 
     const globalMacros = await Database.getGlobalMacros();
-    const macroContainer = document.getElementById('macro-tools-container')!;
-    macroContainer.innerHTML = '';
 
     for (const macroId in globalMacros) {
       if (macroId !== currentProjectId) {
@@ -101,6 +100,10 @@ async function bootstrap() {
     editor.historyManager.clear();
     editor.saveHistoryState();
 
+    setTimeout(() => {
+      app.resize();
+    }, 0);
+
     window.dispatchEvent(new Event('resize'));
   }
 
@@ -113,6 +116,7 @@ async function bootstrap() {
       updatedAt: Date.now(),
       state: JSON.stringify({ macros: {}, nodes: [], connections: [] }),
       isMacro: false,
+      category: 'General',
     };
     await Database.saveProject(newProject);
     openProject(newProject.id);
@@ -127,35 +131,10 @@ async function bootstrap() {
       updatedAt: Date.now(),
       state: JSON.stringify({ macros: {}, nodes: [], connections: [] }),
       isMacro: true,
+      category: 'General',
     };
     await Database.saveProject(newProject);
     openProject(newProject.id);
-  };
-
-  document.getElementById('btn-back')!.onclick = () => {
-    if (currentProjectId) {
-      Database.saveProject({
-        id: currentProjectId,
-        name: currentProjectName,
-        updatedAt: Date.now(),
-        state: editor.getStateString(),
-        isMacro: currentProjectIsMacro,
-      });
-    }
-    showDashboard();
-  };
-
-  document.getElementById('btn-save')!.onclick = () => {
-    if (currentProjectId) {
-      Database.saveProject({
-        id: currentProjectId,
-        name: currentProjectName,
-        updatedAt: Date.now(),
-        state: editor.getStateString(),
-        isMacro: currentProjectIsMacro,
-      });
-      alert('Схему збережено!');
-    }
   };
 
   document.getElementById('btn-export')!.onclick = () => {
@@ -200,6 +179,134 @@ async function bootstrap() {
       ),
     );
   });
+
+  const settingsModal = document.getElementById('settings-modal')!;
+  const macrosModal = document.getElementById('macros-modal')!;
+
+  document.getElementById('btn-settings')!.onclick = () => {
+    (document.getElementById('proj-name-input') as HTMLInputElement).value =
+      currentProjectName;
+    const isMacroCheck = document.getElementById(
+      'proj-macro-check',
+    ) as HTMLInputElement;
+    isMacroCheck.checked = currentProjectIsMacro;
+    (document.getElementById('proj-cat-input') as HTMLInputElement).value =
+      currentProjectCategory;
+
+    document.getElementById('proj-category-group')!.style.display =
+      currentProjectIsMacro ? 'flex' : 'none';
+
+    settingsModal.style.display = 'flex';
+  };
+
+  document.getElementById('proj-macro-check')!.onchange = (e) => {
+    document.getElementById('proj-category-group')!.style.display = (
+      e.target as HTMLInputElement
+    ).checked
+      ? 'flex'
+      : 'none';
+  };
+
+  document.getElementById('btn-close-settings')!.onclick = () =>
+    (settingsModal.style.display = 'none');
+
+  document.getElementById('btn-save-settings')!.onclick = () => {
+    currentProjectName = (
+      document.getElementById('proj-name-input') as HTMLInputElement
+    ).value;
+    currentProjectIsMacro = (
+      document.getElementById('proj-macro-check') as HTMLInputElement
+    ).checked;
+    currentProjectCategory =
+      (document.getElementById('proj-cat-input') as HTMLInputElement).value ||
+      'General';
+    settingsModal.style.display = 'none';
+
+    if (currentProjectId) {
+      Database.saveProject({
+        id: currentProjectId,
+        name: currentProjectName,
+        updatedAt: Date.now(),
+        state: editor.getStateString(),
+        isMacro: currentProjectIsMacro,
+        category: currentProjectCategory,
+      });
+    }
+  };
+
+  document.getElementById('btn-open-macros')!.onclick = async () => {
+    const list = document.getElementById('macro-list-container')!;
+    list.innerHTML = '';
+
+    const globalMacros = await Database.getGlobalMacros();
+    let count = 0;
+
+    for (const macroId in globalMacros) {
+      if (macroId !== currentProjectId) {
+        count++;
+        editor.macroRegistry[macroId] = globalMacros[macroId];
+
+        const pData = await Database.getProject(macroId);
+        const cat = pData?.category || 'General';
+
+        const item = document.createElement('div');
+        item.className = 'macro-list-item';
+        item.innerHTML = `<span>${globalMacros[macroId].name}</span> <span class="macro-cat-badge">${cat}</span>`;
+
+        item.onclick = () => {
+          const center = editor.viewport.toLocal({
+            x: window.innerWidth / 2 + 130,
+            y: window.innerHeight / 2,
+          });
+          editor.createVisualNode(
+            'MACRO:' + macroId,
+            center.x - 50,
+            center.y - 30,
+            globalMacros[macroId].name,
+          );
+          editor.saveHistoryState();
+          macrosModal.style.display = 'none';
+        };
+        list.appendChild(item);
+      }
+    }
+
+    if (count === 0)
+      list.innerHTML =
+        '<p style="color:#aaa; font-size: 14px;">У вас ще немає інших макросів.</p>';
+    macrosModal.style.display = 'flex';
+  };
+
+  document.getElementById('btn-close-macros')!.onclick = () =>
+    (macrosModal.style.display = 'none');
+
+  document.getElementById('btn-back')!.onclick = () => {
+    if (currentProjectId) {
+      Database.saveProject({
+        id: currentProjectId,
+        name: currentProjectName,
+        updatedAt: Date.now(),
+        state: editor.getStateString(),
+        isMacro: currentProjectIsMacro,
+        category: currentProjectCategory,
+      });
+    }
+    showDashboard();
+  };
+
+  document.getElementById('btn-save')!.onclick = () => {
+    if (currentProjectId) {
+      Database.saveProject({
+        id: currentProjectId,
+        name: currentProjectName,
+        updatedAt: Date.now(),
+        state: editor.getStateString(),
+        isMacro: currentProjectIsMacro,
+        category: currentProjectCategory,
+      });
+      alert('Схему збережено!');
+    }
+  };
 
   showDashboard();
 }

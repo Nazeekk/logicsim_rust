@@ -16,7 +16,11 @@ export class NodeMover {
     return this.hasDragged;
   }
 
-  public startDrag(localPos: {x: number, y: number}, selectedNodes: Set<number>, visualNodes: Record<number, VisualNode>) {
+  public startDrag(
+    localPos: { x: number; y: number },
+    selectedNodes: Set<number>,
+    visualNodes: Record<number, VisualNode>,
+  ) {
     this.isDraggingGroup = true;
     this.hasDragged = false;
     this.groupDragStartPos = { x: localPos.x, y: localPos.y };
@@ -32,12 +36,16 @@ export class NodeMover {
     }
   }
 
-  public onPointerMove(localPos: {x: number, y: number}, selectedNodes: Set<number>, visualNodes: Record<number, VisualNode>) {
+  public onPointerMove(
+    localPos: { x: number; y: number },
+    selectedNodes: Set<number>,
+    visualNodes: Record<number, VisualNode>,
+  ) {
     if (!this.isDraggingGroup) return;
-    
+
     const dx = localPos.x - this.groupDragStartPos.x;
     const dy = localPos.y - this.groupDragStartPos.y;
-    
+
     if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
       this.hasDragged = true;
     }
@@ -45,8 +53,12 @@ export class NodeMover {
     for (const id of selectedNodes) {
       const initialPos = this.initialNodePositions.get(id);
       if (initialPos && visualNodes[id]) {
-        visualNodes[id].container.x = Math.round((initialPos.x + dx) / this.viewport.GRID_SIZE) * this.viewport.GRID_SIZE;
-        visualNodes[id].container.y = Math.round((initialPos.y + dy) / this.viewport.GRID_SIZE) * this.viewport.GRID_SIZE;
+        visualNodes[id].container.x =
+          Math.round((initialPos.x + dx) / this.viewport.GRID_SIZE) *
+          this.viewport.GRID_SIZE;
+        visualNodes[id].container.y =
+          Math.round((initialPos.y + dy) / this.viewport.GRID_SIZE) *
+          this.viewport.GRID_SIZE;
       }
     }
   }
@@ -55,7 +67,7 @@ export class NodeMover {
     if (!this.isDraggingGroup) return false;
     this.isDraggingGroup = false;
     this.initialNodePositions.clear();
-    
+
     const didDrag = this.hasDragged;
     this.hasDragged = false;
     return didDrag;
